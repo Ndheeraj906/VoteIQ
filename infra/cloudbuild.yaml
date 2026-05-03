@@ -1,0 +1,142 @@
+substitutions:
+  _REGION: us-central1
+  _REPO: voteiq
+  _SERVER_SERVICE: voteiq-server
+  _CLIENT_SERVICE: voteiq-client
+
+steps:
+
+  # --- Fetch DB connection name ---
+  - id: get-db-connection
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        DB_CONN=$(gcloud secrets versions access latest --secret=VOTEIQ_DB_CONNECTION_NAME)
+        echo "$$DB_CONN" > /workspace/db_connection_name.txt
+        echo "DB connection: $$DB_CONN"
+
+  # --- Build server image ---
+  - id: build-server
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server:$COMMIT_SHA
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server:latest
+      - ./server
+    waitFor: ['-']
+
+  # --- Build client image (inject server URL as build arg) ---
+  - id: get-server-url
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        URL=$(gcloud run services describe ${_SERVER_SERVICE} \
+          --region=${_REGION} \
+          --format='value(status.url)' 2>/dev/null || echo "PENDING")
+        echo "$$URL" > /workspace/server_url.txt
+        echo "Server URL: $$URL"
+    waitFor: ['-']
+
+  - id: build-client
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        SERVER_URL=$(cat /workspace/server_url.txt)
+        if [ "$$SERVER_URL" = "PENDING" ]; then
+          SERVER_URL="https://${_SERVER_SERVICE}-$(gcloud config get-value project | tr ':' '-').${_REGION}.run.app"
+        fi
+        docker build \
+          --build-arg VITE_API_URL=$$SERVER_URL \
+          -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client:$COMMIT_SHA \
+          -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client:latest \
+          ./client
+    waitFor: [get-server-url]
+
+  # --- Push images ---
+  - id: push-server
+    name: gcr.io/cloud-builders/docker
+    args: [push, --all-tags, ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server]
+    waitFor: [build-server]
+
+  - id: push-client
+    name: gcr.io/cloud-builders/docker
+    args: [push, --all-tags, ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client]
+    waitFor: [build-client]
+
+  # --- Deploy server to Cloud Run with Cloud SQL connection ---
+  - id: deploy-server
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        DB_CONN=$(cat /workspace/db_connection_name.txt)
+        gcloud run deploy ${_SERVER_SERVICE} \
+          --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server:$COMMIT_SHA \
+          --region=${_REGION} \
+          --platform=managed \
+          --allow-unauthenticated \
+          --port=4000 \
+          --memory=512Mi \
+          --cpu=1 \
+          --min-instances=0 \
+          --max-instances=10 \
+          --add-cloudsql-instances=$$DB_CONN \
+          --set-env-vars=NODE_ENV=production \
+          --set-secrets=DATABASE_URL=VOTEIQ_DATABASE_URL:latest,JWT_SECRET=VOTEIQ_JWT_SECRET:latest,ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest
+    waitFor: [push-server, get-db-connection]
+
+  # --- Deploy client to Cloud Run ---
+  - id: deploy-client
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        SERVER_URL=$(gcloud run services describe ${_SERVER_SERVICE} \
+          --region=${_REGION} \
+          --format='value(status.url)')
+        gcloud run deploy ${_CLIENT_SERVICE} \
+          --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client:$COMMIT_SHA \
+          --region=${_REGION} \
+          --platform=managed \
+          --allow-unauthenticated \
+          --port=80 \
+          --memory=256Mi \
+          --cpu=1 \
+          --min-instances=0 \
+          --max-instances=5 \
+          --set-env-vars=VITE_API_URL=$$SERVER_URL
+    waitFor: [deploy-server, push-client]
+
+  # --- Print live URLs ---
+  - id: print-urls
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        SERVER=$(gcloud run services describe ${_SERVER_SERVICE} --region=${_REGION} --format='value(status.url)')
+        CLIENT=$(gcloud run services describe ${_CLIENT_SERVICE} --region=${_REGION} --format='value(status.url)')
+        echo ""
+        echo "========================================="
+        echo " VoteIQ Deployed Successfully!"
+        echo " Frontend: $$CLIENT"
+        echo " Backend:  $$SERVER"
+        echo "========================================="
+    waitFor: [deploy-client]
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server:$COMMIT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client:$COMMIT_SHA
+
+options:
+  logging: CLOUD_LOGGING_ONLY

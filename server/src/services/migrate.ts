@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt';
 import { query } from './db';
 
 export const runMigrations = async () => {
@@ -100,7 +101,24 @@ export const runMigrations = async () => {
 
     console.log('✅ Tables created or verified.');
 
-    // 2. Check if Seed Data Exists
+    // 2. Seed Demo User
+    console.log('👤 Seeding demo user...');
+    const demoEmail = 'demo@voteiq.com';
+    const demoName = 'Demo User';
+    const demoPassword = 'password123';
+    
+    const userCheck = await query('SELECT id FROM users WHERE email = $1', [demoEmail]);
+    if (userCheck.rows.length === 0) {
+      const salt = await bcrypt.genSalt(12);
+      const hash = await bcrypt.hash(demoPassword, salt);
+      await query(
+        'INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)',
+        [demoEmail, hash, demoName]
+      );
+      console.log('✅ Demo user created.');
+    }
+
+    // 3. Check if Seed Data Exists
     const res = await query('SELECT COUNT(*) FROM topics');
     if (parseInt(res.rows[0].count) > 0) {
       console.log('✅ Database already seeded.');
@@ -342,23 +360,6 @@ export const runMigrations = async () => {
         'INSERT INTO timeline_events (country_code, title, description, phase, typical_days_before_election, icon, color) VALUES ($1, $2, $3, $4, $5, $6, $7)',
         [ev.cc, ev.title, ev.desc, ev.phase, ev.days, ev.icon, ev.color]
       );
-    }
-
-    // 5. Seed Demo User
-    console.log('👤 Seeding demo user...');
-    const demoEmail = 'demo@voteiq.com';
-    const demoName = 'Demo User';
-    const demoPassword = 'password123';
-    
-    const userCheck = await query('SELECT id FROM users WHERE email = $1', [demoEmail]);
-    if (userCheck.rows.length === 0) {
-      const salt = await bcrypt.genSalt(12);
-      const hash = await bcrypt.hash(demoPassword, salt);
-      await query(
-        'INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)',
-        [demoEmail, hash, demoName]
-      );
-      console.log('✅ Demo user created.');
     }
 
     console.log('✅ Seeding complete!');

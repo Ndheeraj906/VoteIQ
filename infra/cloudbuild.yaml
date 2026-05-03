@@ -63,12 +63,18 @@ steps:
   # --- Push images ---
   - id: push-server
     name: gcr.io/cloud-builders/docker
-    args: [push, --all-tags, ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server]
+    args:
+      - "push"
+      - "--all-tags"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-server"
     waitFor: [build-server]
 
   - id: push-client
     name: gcr.io/cloud-builders/docker
-    args: [push, --all-tags, ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client]
+    args:
+      - "push"
+      - "--all-tags"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/voteiq-client"
     waitFor: [build-client]
 
   # --- Deploy server to Cloud Run with Cloud SQL connection ---

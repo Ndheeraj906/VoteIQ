@@ -1,4 +1,3 @@
-import React from 'react';
 import ChatWindow from '../components/Chat/ChatWindow';
 import SuggestedQuestions from '../components/Chat/SuggestedQuestions';
 import { useChat } from '../hooks/useChat';

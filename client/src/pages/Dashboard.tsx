@@ -6,7 +6,7 @@ import client from '../api/client';
 import { Topic } from '../types';
 import TopicCard from '../components/Modules/TopicCard';
 import BadgeCard from '../components/Progress/BadgeCard';
-import { Book, Award, Target, Zap, Globe } from 'lucide-react';
+import { Book, Award, Target, Zap } from 'lucide-react';
 
 const Dashboard = () => {
   const { user } = useAuthStore();
@@ -24,10 +24,10 @@ const Dashboard = () => {
 
   // Badge logic (mocked logic based on progress)
   const badges = [
-    { key: 'first_step', title: 'First Step', desc: 'Complete 1 module', earned: completedModules >= 1, icon: <Target className="w-6 h-6"/> },
-    { key: 'quiz_master', title: 'Quiz Master', desc: 'Score 100% on a quiz', earned: items.some(i => i.score === 100), icon: <Zap className="w-6 h-6"/> },
-    { key: 'civics_scholar', title: 'Civics Scholar', desc: 'Complete 3 topics', earned: topics.filter(t => getTopicCompletion(t.id, t.modules?.length || 3) === 100).length >= 3, icon: <Book className="w-6 h-6"/> },
-    { key: 'election_expert', title: 'Election Expert', desc: 'Complete all modules', earned: overallProgress === 100, icon: <Award className="w-6 h-6"/> },
+    { key: 'first_step', title: 'First Step', description: 'Complete 1 module', earned: completedModules >= 1, icon: <Target className="w-6 h-6"/> },
+    { key: 'quiz_master', title: 'Quiz Master', description: 'Score 100% on a quiz', earned: items.some(i => i.score === 100), icon: <Zap className="w-6 h-6"/> },
+    { key: 'civics_scholar', title: 'Civics Scholar', description: 'Complete 3 topics', earned: topics.filter(t => getTopicCompletion(t.id, t.modules?.length || 3) === 100).length >= 3, icon: <Book className="w-6 h-6"/> },
+    { key: 'election_expert', title: 'Election Expert', description: 'Complete all modules', earned: overallProgress === 100, icon: <Award className="w-6 h-6"/> },
   ];
 
   return (

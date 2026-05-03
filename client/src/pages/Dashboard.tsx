@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store';
 import { useProgress } from '../hooks/useProgress';
 import { motion } from 'framer-motion';
@@ -54,8 +54,8 @@ const Dashboard = () => {
           <Award className="w-5 h-5 mr-2 text-civic-blue"/> Your Badges
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {badges.map(b => (
-            <BadgeCard key={b.key} {...b} />
+          {badges.map(({ key, ...b }) => (
+            <BadgeCard key={key} {...b} />
           ))}
         </div>
       </section>

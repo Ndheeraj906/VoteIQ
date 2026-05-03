@@ -2,6 +2,8 @@
 
 VoteIQ is a complete, production-ready full-stack web application designed to educate citizens about the election process. It features comprehensive lessons, quizzes, visual timelines, and an AI-powered non-partisan assistant (CivicGuide) to answer voter questions.
 
+ Live App: https://voteiq-client-478532845626.us-central1.run.app 
+
 ## Architecture
 
 *   **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, Zustand
